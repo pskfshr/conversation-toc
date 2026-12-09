@@ -925,14 +925,24 @@
       currentTurn = index;
       const turns = document.querySelectorAll(".chat-turn");
       const items = document.querySelectorAll(".toc-item");
+      const pane = document.getElementById("chat-pane");
 
       turns.forEach((t) => t.classList.remove("active-turn"));
       items.forEach((it) => it.classList.remove("selected"));
 
       const targetTurn = document.getElementById("turn-" + index);
-      if (targetTurn) {
+      if (targetTurn && pane) {
         targetTurn.classList.add("active-turn");
-        targetTurn.scrollIntoView({ behavior: "smooth", block: "start" });
+
+        // Scroll ONLY the inner chat pane container, NOT the outer window
+        const paneRect = pane.getBoundingClientRect();
+        const turnRect = targetTurn.getBoundingClientRect();
+        const targetScrollTop = pane.scrollTop + (turnRect.top - paneRect.top) - 16;
+
+        pane.scrollTo({
+          top: Math.max(0, targetScrollTop),
+          behavior: "smooth"
+        });
       }
 
       if (items[index - 1]) {
@@ -952,12 +962,22 @@
       // Only capture if not focused in an input
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
 
+      const demo = document.getElementById("interactive-demo");
+      if (demo) {
+        const rect = demo.getBoundingClientRect();
+        // Only trigger keyboard shortcuts when demo is in viewport
+        const isVisible = rect.top < window.innerHeight && rect.bottom > 0;
+        if (!isVisible) return;
+      }
+
       if (e.key === "j" || e.key === "ArrowDown") {
         if (currentTurn < 6) {
+          if (e.key === "ArrowDown") e.preventDefault();
           selectTurn(currentTurn + 1);
         }
       } else if (e.key === "k" || e.key === "ArrowUp") {
         if (currentTurn > 1) {
+          if (e.key === "ArrowUp") e.preventDefault();
           selectTurn(currentTurn - 1);
         }
       }
