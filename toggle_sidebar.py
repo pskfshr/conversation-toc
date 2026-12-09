@@ -77,22 +77,29 @@ def resolve_caller_context() -> tuple[str, str]:
     return target_pane_id, tab_id
 
 
-def find_existing_sidebar_for_pane(target_pane_id: str) -> Optional[str]:
+def extract_opened_pane_id(res: dict[str, Any]) -> str:
+    plugin_pane = res.get("plugin_pane") or {}
+    pane = plugin_pane.get("pane") or res.get("pane") or {}
+    return pane.get("pane_id", "")
+
+
+def find_existing_sidebars_for_pane(target_pane_id: str) -> list[str]:
     expected_label = toc_label_for(target_pane_id)
+    matches: list[str] = []
     try:
         res = socket_call("pane.list", {})
         panes = res.get("panes", [])
         # 1. If the user is currently focused on a TOC panel itself, close it.
         for p in panes:
             if p.get("pane_id") == target_pane_id and is_toc_label(p.get("label")):
-                return target_pane_id
-        # 2. Otherwise look for the TOC panel specifically attached to target_pane_id.
+                return [target_pane_id]
+        # 2. Otherwise collect all TOC panels specifically attached to target_pane_id.
         for p in panes:
-            if p.get("label") == expected_label:
-                return p.get("pane_id")
+            if p.get("label") == expected_label and p.get("pane_id"):
+                matches.append(p["pane_id"])
     except Exception:
         pass
-    return None
+    return matches
 
 
 def main() -> int:
@@ -104,13 +111,14 @@ def main() -> int:
         print("Error: Could not resolve active pane and tab.", file=sys.stderr)
         return 1
 
-    # If a TOC panel is already open for this specific pane (or focused) -> CLOSE IT
-    existing_sidebar_id = find_existing_sidebar_for_pane(target_pane_id)
-    if existing_sidebar_id:
-        try:
-            socket_call("pane.close", {"pane_id": existing_sidebar_id})
-        except Exception:
-            subprocess.run([herdr, "pane", "close", existing_sidebar_id], check=False)
+    # If one or more TOC panels are already open for this specific pane (or focused) -> CLOSE THEM
+    existing_sidebar_ids = find_existing_sidebars_for_pane(target_pane_id)
+    if existing_sidebar_ids:
+        for sid in existing_sidebar_ids:
+            try:
+                socket_call("pane.close", {"pane_id": sid})
+            except Exception:
+                subprocess.run([herdr, "pane", "close", sid], check=False)
         return 0
 
     # Otherwise -> OPEN a new TOC panel split right of target_pane_id
@@ -130,7 +138,7 @@ def main() -> int:
     sidebar_pane_id = ""
     try:
         res = socket_call("plugin.pane.open", open_params)
-        sidebar_pane_id = (res.get("pane") or {}).get("pane_id", "")
+        sidebar_pane_id = extract_opened_pane_id(res)
     except Exception:
         cmd = [
             herdr,

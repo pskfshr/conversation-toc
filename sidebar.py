@@ -301,6 +301,23 @@ class SidebarApp:
                     return
 
         # Case 2: Vertical split left TOC spanning full tab height instead of target's height.
+        # First check if a newer TOC for this exact target pane is already docked next to it;
+        # if so, just close this stale one instead of spawning another.
+        expected_label = f"TOC · {self.target_pane_id}"
+        try:
+            all_panes = socket_call("pane.list", {}).get("panes") or []
+            for p in all_panes:
+                pid = p.get("pane_id")
+                if pid and pid != self.my_pane_id and p.get("label") == expected_label:
+                    other = by_id.get(pid)
+                    if other:
+                        or_rect = other.get("rect") or {}
+                        if abs(or_rect.get("x", -99) - (tx + tw)) <= 1 and abs(or_rect.get("y", -99) - ty) <= 1 and abs(or_rect.get("height", -99) - th) <= 1:
+                            self.should_quit = True
+                            return
+        except Exception:
+            pass
+
         # Re-split directly off target_pane and close this old full-height sidebar.
         if tw >= 24 and (abs(mh - th) > 1 or abs(my - ty) > 1):
             try:
@@ -319,14 +336,17 @@ class SidebarApp:
                         },
                     },
                 )
-                new_id = (res.get("pane") or {}).get("pane_id", "")
+                plugin_pane = res.get("plugin_pane") or {}
+                new_pane = plugin_pane.get("pane") or res.get("pane") or {}
+                new_id = new_pane.get("pane_id", "")
                 if new_id:
                     try:
-                        socket_call("pane.rename", {"pane_id": new_id, "label": f"TOC · {self.target_pane_id}"})
+                        socket_call("pane.rename", {"pane_id": new_id, "label": expected_label})
                         socket_call("pane.resize", {"pane_id": self.target_pane_id, "direction": "right", "amount": 0.18})
                     except Exception:
                         pass
-                    self.should_quit = True
+                # Always close the old full-height sidebar once replacement has been spawned
+                self.should_quit = True
             except Exception:
                 pass
 
