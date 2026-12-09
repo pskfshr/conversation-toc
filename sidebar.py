@@ -250,6 +250,85 @@ class SidebarApp:
         self.scroll_top = 0
         self.status_msg = "Ready. [j/k] scroll | [q] close"
         self.should_quit = False
+        self.plugin_id = os.environ.get("HERDR_PLUGIN_ID", "conversation-toc")
+        self._last_layout_sig: tuple[Any, ...] = ()
+
+    def ensure_docked_to_target(self) -> None:
+        """Keep this TOC sidebar glued directly to the right edge of its target pane."""
+        if not self.my_pane_id or not self.target_pane_id:
+            return
+        try:
+            layout = socket_call("pane.layout", {"pane_id": self.target_pane_id}).get("layout") or {}
+        except Exception:
+            return
+
+        if layout.get("zoomed"):
+            return
+
+        panes = layout.get("panes") or []
+        by_id = {p.get("pane_id"): p for p in panes if p.get("pane_id")}
+        target = by_id.get(self.target_pane_id)
+        mine = by_id.get(self.my_pane_id)
+        if not target or not mine:
+            return
+
+        t_rect = target.get("rect") or {}
+        m_rect = mine.get("rect") or {}
+        tx, ty, tw, th = t_rect.get("x", 0), t_rect.get("y", 0), t_rect.get("width", 0), t_rect.get("height", 0)
+        mx, my, mw, mh = m_rect.get("x", 0), m_rect.get("y", 0), m_rect.get("width", 0), m_rect.get("height", 0)
+
+        # Already docked directly to the right of target_pane with matching height
+        if abs(mx - (tx + tw)) <= 1 and abs(my - ty) <= 1 and abs(mh - th) <= 1:
+            return
+
+        sig = tuple(sorted((p.get("pane_id"), tuple((p.get("rect") or {}).values())) for p in panes))
+        if sig == self._last_layout_sig:
+            return
+        self._last_layout_sig = sig
+
+        # Case 1: Horizontal split inserted another pane between target and TOC at the same row/height
+        if abs(my - ty) <= 1 and abs(mh - th) <= 1:
+            for p in panes:
+                pid = p.get("pane_id")
+                if pid in (self.target_pane_id, self.my_pane_id):
+                    continue
+                r = p.get("rect") or {}
+                if abs(r.get("x", -99) - (tx + tw)) <= 1 and abs(r.get("y", -99) - ty) <= 1 and abs(r.get("height", -99) - th) <= 1:
+                    try:
+                        socket_call("pane.swap", {"source_pane_id": self.my_pane_id, "target_pane_id": pid})
+                    except Exception:
+                        pass
+                    return
+
+        # Case 2: Vertical split left TOC spanning full tab height instead of target's height.
+        # Re-split directly off target_pane and close this old full-height sidebar.
+        if tw >= 24 and (abs(mh - th) > 1 or abs(my - ty) > 1):
+            try:
+                res = socket_call(
+                    "plugin.pane.open",
+                    {
+                        "plugin_id": self.plugin_id,
+                        "entrypoint": "sidebar",
+                        "placement": "split",
+                        "direction": "right",
+                        "target_pane_id": self.target_pane_id,
+                        "focus": False,
+                        "env": {
+                            "TOC_TARGET_PANE_ID": self.target_pane_id,
+                            "TOC_TAB_ID": self.tab_id,
+                        },
+                    },
+                )
+                new_id = (res.get("pane") or {}).get("pane_id", "")
+                if new_id:
+                    try:
+                        socket_call("pane.rename", {"pane_id": new_id, "label": f"TOC · {self.target_pane_id}"})
+                        socket_call("pane.resize", {"pane_id": self.target_pane_id, "direction": "right", "amount": 0.18})
+                    except Exception:
+                        pass
+                    self.should_quit = True
+            except Exception:
+                pass
 
     def refresh_data(self) -> bool:
         try:
@@ -511,8 +590,9 @@ class SidebarApp:
             self.refresh_data()
             self.render()
 
+            tick = 0
             while not self.should_quit:
-                r, _, _ = select.select([sys.stdin], [], [], 2.0)
+                r, _, _ = select.select([sys.stdin], [], [], 0.6)
                 if r:
                     data = os.read(fd, 1024)
                     if not data:
@@ -524,8 +604,12 @@ class SidebarApp:
                             break
                     self.render()
                 else:
-                    # Timeout (2s): auto-refresh list in background
-                    if self.refresh_data():
+                    tick += 1
+                    self.ensure_docked_to_target()
+                    if self.should_quit:
+                        break
+                    # Refresh conversation prompts every ~1.8s
+                    if tick % 3 == 0 and self.refresh_data():
                         self.render()
 
         finally:
