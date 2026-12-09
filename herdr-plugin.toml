@@ -1,0 +1,32 @@
+id = "conversation-toc"
+name = "Conversation TOC"
+version = "0.2.0"
+min_herdr_version = "0.9.0"
+description = "Quick-jump Table of Contents & persistent side panel for AI coding agents"
+platforms = ["macos", "linux"]
+
+[[actions]]
+id = "open"
+title = "Open Conversation TOC (Popup)"
+contexts = ["workspace"]
+command = ["python3", "open.py"]
+
+[[actions]]
+id = "toggle-sidebar"
+title = "Toggle Conversation TOC Panel"
+contexts = ["workspace"]
+command = ["python3", "toggle_sidebar.py"]
+
+[[panes]]
+id = "toc"
+title = "Conversation TOC"
+placement = "popup"
+width = "82%"
+height = "75%"
+command = ["python3", "toc.py"]
+
+[[panes]]
+id = "sidebar"
+title = "TOC Panel"
+placement = "split"
+command = ["python3", "sidebar.py"]

@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+import json
+import os
+import socket
+import subprocess
+import sys
+from typing import Any
+
+
+def socket_call(method: str, params: dict[str, Any]) -> dict[str, Any]:
+    sock_path = os.environ.get("HERDR_SOCKET_PATH")
+    if not sock_path:
+        raise RuntimeError("HERDR_SOCKET_PATH is not set")
+
+    req = {"id": f"sidebar_toggle:{method}", "method": method, "params": params}
+    payload = (json.dumps(req) + "\n").encode("utf-8")
+
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.connect(sock_path)
+        s.sendall(payload)
+        chunks = []
+        while True:
+            data = s.recv(65536)
+            if not data:
+                break
+            chunks.append(data)
+            if b"\n" in data:
+                break
+
+    raw = b"".join(chunks).decode("utf-8", errors="replace").splitlines()[0]
+    resp = json.loads(raw)
+    if "error" in resp and resp["error"]:
+        raise RuntimeError(f"{method} failed: {resp['error']}")
+    return resp.get("result", {})
+
+
+def resolve_caller_context() -> tuple[str, str]:
+    ctx_raw = os.environ.get("HERDR_PLUGIN_CONTEXT_JSON", "")
+    target_pane_id = ""
+    tab_id = ""
+
+    if ctx_raw:
+        try:
+            ctx = json.loads(ctx_raw)
+            target_pane_id = ctx.get("focused_pane_id") or ctx.get("pane_id") or ""
+            tab_id = ctx.get("focused_tab_id") or ctx.get("tab_id") or ""
+            if not target_pane_id and isinstance(ctx.get("pane"), dict):
+                target_pane_id = ctx["pane"].get("pane_id", "")
+            if not tab_id and isinstance(ctx.get("tab"), dict):
+                tab_id = ctx["tab"].get("tab_id", "")
+        except Exception:
+            pass
+
+    if not target_pane_id:
+        target_pane_id = os.environ.get("HERDR_PANE_ID", "")
+    if not tab_id:
+        tab_id = os.environ.get("HERDR_TAB_ID", "")
+
+    if not target_pane_id or not tab_id:
+        res = socket_call("pane.current", {})
+        pane = res.get("pane", {})
+        target_pane_id = target_pane_id or pane.get("pane_id", "")
+        tab_id = tab_id or pane.get("tab_id", "")
+
+    return target_pane_id, tab_id
+
+
+def find_existing_sidebar(tab_id: str) -> str | None:
+    try:
+        res = socket_call("pane.list", {})
+        for p in res.get("panes", []):
+            if p.get("tab_id") == tab_id and p.get("label") == "TOC Panel":
+                return p.get("pane_id")
+    except Exception:
+        pass
+    return None
+
+
+def main() -> int:
+    herdr = os.environ.get("HERDR_BIN_PATH", "herdr")
+    plugin_id = os.environ.get("HERDR_PLUGIN_ID", "conversation-toc")
+
+    target_pane_id, tab_id = resolve_caller_context()
+    if not target_pane_id or not tab_id:
+        print("Error: Could not resolve active pane and tab.", file=sys.stderr)
+        return 1
+
+    # If TOC Panel is already open in this tab -> CLOSE IT (Toggle OFF)
+    existing_sidebar_id = find_existing_sidebar(tab_id)
+    if existing_sidebar_id:
+        try:
+            socket_call("pane.close", {"pane_id": existing_sidebar_id})
+        except Exception:
+            subprocess.run([herdr, "pane", "close", existing_sidebar_id], check=False)
+        return 0
+
+    # Otherwise -> OPEN IT as split on the right (Toggle ON)
+    open_params = {
+        "plugin_id": plugin_id,
+        "entrypoint": "sidebar",
+        "placement": "split",
+        "direction": "right",
+        "target_pane_id": target_pane_id,
+        "focus": False,
+        "env": {
+            "TOC_TARGET_PANE_ID": target_pane_id,
+            "TOC_TAB_ID": tab_id,
+        },
+    }
+
+    try:
+        socket_call("plugin.pane.open", open_params)
+    except Exception:
+        cmd = [
+            herdr,
+            "plugin",
+            "pane",
+            "open",
+            "--plugin",
+            plugin_id,
+            "--entrypoint",
+            "sidebar",
+            "--placement",
+            "split",
+            "--direction",
+            "right",
+            "--target-pane",
+            target_pane_id,
+            "--no-focus",
+            "--env",
+            f"TOC_TARGET_PANE_ID={target_pane_id}",
+            "--env",
+            f"TOC_TAB_ID={tab_id}",
+        ]
+        subprocess.run(cmd, check=False)
+
+    # Resize so conversation pane is wider (~70%) and sidebar is ~30%
+    try:
+        socket_call("pane.resize", {"pane_id": target_pane_id, "direction": "right", "amount": 0.18})
+    except Exception:
+        subprocess.run(
+            [herdr, "pane", "resize", "--pane", target_pane_id, "--direction", "right", "--amount", "0.18"],
+            check=False,
+        )
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
