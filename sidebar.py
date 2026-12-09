@@ -315,7 +315,11 @@ class SidebarApp:
                 self.selected_idx = max(0, len(self.items) - 1)
             return changed
         except Exception as e:
-            self.status_msg = f"Refresh err: {str(e)[:30]}"
+            err_msg = str(e)
+            if "pane_not_found" in err_msg:
+                self.should_quit = True
+                return False
+            self.status_msg = f"Refresh err: {err_msg[:30]}"
             return False
 
     def render(self) -> None:
@@ -488,6 +492,13 @@ class SidebarApp:
             # Clicking anywhere else (header, footer, border) does NOT close!
 
     def run(self) -> None:
+        # Ensure this sidebar pane is labeled with its target pane ID (per-pane association)
+        if self.my_pane_id and self.target_pane_id:
+            try:
+                socket_call("pane.rename", {"pane_id": self.my_pane_id, "label": f"TOC · {self.target_pane_id}"})
+            except Exception:
+                pass
+
         # Enter alternate screen, hide cursor, enable SGR mouse clicks
         sys.stdout.write("\033[?1049h\033[?25l\033[?1000h\033[?1006h")
         sys.stdout.flush()

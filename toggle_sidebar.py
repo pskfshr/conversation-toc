@@ -4,7 +4,19 @@ import os
 import socket
 import subprocess
 import sys
-from typing import Any
+from typing import Any, Optional
+
+TOC_LABEL_PREFIX = "TOC · "
+
+
+def toc_label_for(pane_id: str) -> str:
+    return f"{TOC_LABEL_PREFIX}{pane_id}"
+
+
+def is_toc_label(label: Optional[str]) -> bool:
+    if not label:
+        return False
+    return label == "TOC Panel" or label.startswith(TOC_LABEL_PREFIX)
 
 
 def socket_call(method: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -65,11 +77,18 @@ def resolve_caller_context() -> tuple[str, str]:
     return target_pane_id, tab_id
 
 
-def find_existing_sidebar(tab_id: str) -> str | None:
+def find_existing_sidebar_for_pane(target_pane_id: str) -> Optional[str]:
+    expected_label = toc_label_for(target_pane_id)
     try:
         res = socket_call("pane.list", {})
-        for p in res.get("panes", []):
-            if p.get("tab_id") == tab_id and p.get("label") == "TOC Panel":
+        panes = res.get("panes", [])
+        # 1. If the user is currently focused on a TOC panel itself, close it.
+        for p in panes:
+            if p.get("pane_id") == target_pane_id and is_toc_label(p.get("label")):
+                return target_pane_id
+        # 2. Otherwise look for the TOC panel specifically attached to target_pane_id.
+        for p in panes:
+            if p.get("label") == expected_label:
                 return p.get("pane_id")
     except Exception:
         pass
@@ -85,8 +104,8 @@ def main() -> int:
         print("Error: Could not resolve active pane and tab.", file=sys.stderr)
         return 1
 
-    # If TOC Panel is already open in this tab -> CLOSE IT (Toggle OFF)
-    existing_sidebar_id = find_existing_sidebar(tab_id)
+    # If a TOC panel is already open for this specific pane (or focused) -> CLOSE IT
+    existing_sidebar_id = find_existing_sidebar_for_pane(target_pane_id)
     if existing_sidebar_id:
         try:
             socket_call("pane.close", {"pane_id": existing_sidebar_id})
@@ -94,7 +113,7 @@ def main() -> int:
             subprocess.run([herdr, "pane", "close", existing_sidebar_id], check=False)
         return 0
 
-    # Otherwise -> OPEN IT as split on the right (Toggle ON)
+    # Otherwise -> OPEN a new TOC panel split right of target_pane_id
     open_params = {
         "plugin_id": plugin_id,
         "entrypoint": "sidebar",
@@ -108,8 +127,10 @@ def main() -> int:
         },
     }
 
+    sidebar_pane_id = ""
     try:
-        socket_call("plugin.pane.open", open_params)
+        res = socket_call("plugin.pane.open", open_params)
+        sidebar_pane_id = (res.get("pane") or {}).get("pane_id", "")
     except Exception:
         cmd = [
             herdr,
@@ -133,6 +154,13 @@ def main() -> int:
             f"TOC_TAB_ID={tab_id}",
         ]
         subprocess.run(cmd, check=False)
+
+    # Tag the sidebar pane with its target pane ID so multiple panes in one tab can each have their own TOC
+    if sidebar_pane_id:
+        try:
+            socket_call("pane.rename", {"pane_id": sidebar_pane_id, "label": toc_label_for(target_pane_id)})
+        except Exception:
+            pass
 
     # Resize so conversation pane is wider (~70%) and sidebar is ~30%
     try:

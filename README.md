@@ -20,7 +20,7 @@ Supports **Antigravity CLI (`agy`)**, **Claude Code**, **Codex**, and any CLI ag
   - Includes a quick jump back to the live prompt (`↓ [LIVE BOTTOM]`).
 
 - 📌 **Persistent Side Panel (`prefix + Shift + T`)**:
-  - Docks permanently on the right side of your tab (~30% split) without disturbing your layout.
+  - Docks permanently on the right side of the active pane (~30% split) — **scoped per pane**, so multiple split panes in the same tab can each have their own independent TOC.
   - **Live scroll synchronization**: Moving up/down with `j` / `k` (or arrow keys) automatically scrolls the conversation pane in real-time.
   - **Mouse-native**: Click any question with the mouse to scroll directly to it.
   - **Auto-updating**: Periodically refreshes in the background so newly asked questions appear automatically.
