@@ -6,6 +6,8 @@ A Table of Contents plugin for [Herdr](https://herdr.dev) that lets you quickly 
 
 Supports **Antigravity CLI (`agy`)**, **Claude Code**, **Codex**, and any CLI agent running in Herdr.
 
+![Conversation TOC side panel synced with an AI conversation in Herdr](assets/toc-preview.png)
+
 ---
 
 ## Features
