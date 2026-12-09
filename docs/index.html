@@ -697,11 +697,11 @@
             <div class="chat-turn active-turn" id="turn-1">
               <div class="user-prompt">
                 <span class="prompt-arrow">&gt;</span>
-                <span>inspect herdr docs to check if it's extensible? I'd like to create a plugin or extension that would solve one common problem for me..</span>
+                <span>Could you inspect the Herdr documentation to check if it supports plugins or extensions? I'd like to build a workflow enhancement.</span>
               </div>
-              <div class="agent-status-line">○ Thought for 32s · Ran 4 commands</div>
+              <div class="agent-status-line">○ Inspected herdr.dev/tui/docs · Analyzed extension surface</div>
               <div class="agent-response">
-                Yes, Herdr is explicitly extensible through local executable plugins, manifest actions, socket events, and managed terminal panes. Let's inspect the manifest contract.
+                Yes, Herdr is explicitly extensible. It supports language-agnostic workflow plugins via <code>herdr-plugin.toml</code> manifests, custom terminal panes (popups, splits, overlays), socket-driven events, and CLI integration.
               </div>
             </div>
 
@@ -710,50 +710,50 @@
                 <span class="prompt-arrow">&gt;</span>
                 <span>/model</span>
               </div>
-              <div class="agent-status-line">⎿ Model set to Gemini 4 Neon with 512K context</div>
+              <div class="agent-status-line">⎿ Model switched to Gemini 4 Neon (512K context)</div>
             </div>
 
             <div class="chat-turn" id="turn-3">
               <div class="user-prompt">
                 <span class="prompt-arrow">&gt;</span>
-                <span>OK, so my problem is: Currently when I'm having a conversation with AI in herdr sometimes I need to scroll up a lot to see answer to a question from earlier. I would like a quick table of contents. Would this be possible?</span>
+                <span>In long agent sessions, scrolling back through dozens of turns to reference previous answers is slow. Can we build a Table of Contents to jump directly to earlier questions?</span>
               </div>
-              <div class="agent-status-line">○ Thought for 18s · Read pane.scroll metrics</div>
+              <div class="agent-status-line">○ Checked socket API · Verified pane.read &amp; pane.scroll</div>
               <div class="agent-response">
-                Yes, this is definitely possible. We can build a Table of Contents plugin that reads the scrollback via <code>pane.read</code> and drives the viewport using Herdr's low-latency <code>pane.scroll</code> socket API.
+                Definitely. We can implement a Table of Contents plugin that parses rendered prompt markers from <code>pane.read</code> and drives the viewport smoothly using Herdr's <code>pane.scroll</code> socket method.
               </div>
             </div>
 
             <div class="chat-turn" id="turn-4">
               <div class="user-prompt">
                 <span class="prompt-arrow">&gt;</span>
-                <span>I'm using Antigravity CLI, let's proceed.</span>
+                <span>I'm using Antigravity CLI. Let's build and link the initial prototype.</span>
               </div>
-              <div class="agent-status-line">○ Thought for 12s · Generated plugin scaffold</div>
+              <div class="agent-status-line">○ Scaffolded plugin · Linked via herdr plugin link</div>
               <div class="agent-response">
-                Scaffolded <code>conversation-toc</code> plugin with an <code>open</code> popup action and keybinding. Verified against your live Antigravity CLI pane.
+                Scaffolded the <code>conversation-toc</code> plugin with an <code>open</code> popup entrypoint (<code>prefix + t</code>) and verified prompt parsing directly against your live Antigravity CLI pane.
               </div>
             </div>
 
             <div class="chat-turn" id="turn-5">
               <div class="user-prompt">
                 <span class="prompt-arrow">&gt;</span>
-                <span>can we add a date and time of each question and add more color coding so TOC is easier to read?</span>
+                <span>Could we add timestamps to each question and improve the color coding so the list is easier to scan?</span>
               </div>
-              <div class="agent-status-line">○ Parsed transcript.jsonl timestamps</div>
+              <div class="agent-status-line">○ Correlated transcript.jsonl · Formatted timestamps</div>
               <div class="agent-response">
-                Added exact timestamps extracted directly from Antigravity CLI's session transcript and styled with Catppuccin color coding.
+                Extracted exact turn creation timestamps from the agent's <code>transcript.jsonl</code> logs, aligned them in a clean <code>YYYY-MM-DD HH:MM:SS</code> column, and styled badges with Catppuccin color accents.
               </div>
             </div>
 
             <div class="chat-turn" id="turn-6">
               <div class="user-prompt">
                 <span class="prompt-arrow">&gt;</span>
-                <span>let's also add an option to permanently enable Table of Contents panel on the right side of herdr tab</span>
+                <span>Could we also add an option for a persistent Table of Contents panel docked on the right side of the tab?</span>
               </div>
-              <div class="agent-status-line">○ Opened split pane with live scroll sync</div>
+              <div class="agent-status-line">○ Created split panel · Added live j/k scroll sync</div>
               <div class="agent-response">
-                Created a persistent right-hand panel entrypoint with live <code>j</code> / <code>k</code> scroll synchronization and mouse click navigation.
+                Created a persistent right-hand panel entrypoint (<code>prefix + Shift + T</code>) featuring real-time <code>j</code> / <code>k</code> scroll synchronization and mouse-click navigation.
               </div>
             </div>
           </div>
@@ -769,7 +769,7 @@
               <div class="toc-item selected" onclick="selectTurn(1)">
                 <span class="toc-badge">#01</span>
                 <span class="toc-time">15:33:51</span>
-                <span class="toc-text">inspect herdr docs to check if it's extensible...</span>
+                <span class="toc-text">Could you inspect Herdr docs for plugin support?</span>
               </div>
               <div class="toc-item" onclick="selectTurn(2)">
                 <span class="toc-badge">#02</span>
@@ -779,22 +779,22 @@
               <div class="toc-item" onclick="selectTurn(3)">
                 <span class="toc-badge">#03</span>
                 <span class="toc-time">15:38:15</span>
-                <span class="toc-text">OK, so my problem is: Currently when I'm...</span>
+                <span class="toc-text">Can we build a Table of Contents to jump to questions?</span>
               </div>
               <div class="toc-item" onclick="selectTurn(4)">
                 <span class="toc-badge">#04</span>
                 <span class="toc-time">15:57:30</span>
-                <span class="toc-text">I'm using Antigravity CLI, let's proceed.</span>
+                <span class="toc-text">I'm using Antigravity CLI. Let's build prototype.</span>
               </div>
               <div class="toc-item" onclick="selectTurn(5)">
                 <span class="toc-badge">#05</span>
                 <span class="toc-time">16:02:42</span>
-                <span class="toc-text">can we add date and time of each question...</span>
+                <span class="toc-text">Could we add timestamps and improve color coding?</span>
               </div>
               <div class="toc-item" onclick="selectTurn(6)">
                 <span class="toc-badge">#06</span>
                 <span class="toc-time">16:24:37</span>
-                <span class="toc-text">let's also add option to permanently enable...</span>
+                <span class="toc-text">Could we add a persistent TOC panel on right side?</span>
               </div>
               <div class="toc-item toc-bottom-item" onclick="selectBottom()">
                 <span>↓ ⇲</span>
