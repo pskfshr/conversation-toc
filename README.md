@@ -2,6 +2,8 @@
 
 A Table of Contents plugin for [Herdr](https://herdr.dev) that lets you quickly navigate through past questions and responses in your AI coding agent conversations.
 
+🌐 **Live Demo & Landing Page**: [https://pskfshr.github.io/conversation-toc](https://pskfshr.github.io/conversation-toc)
+
 Supports **Antigravity CLI (`agy`)**, **Claude Code**, **Codex**, and any CLI agent running in Herdr.
 
 ---

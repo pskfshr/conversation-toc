@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Conversation TOC for Herdr | AI Chat Table of Contents</title>
+  <meta name="description" content="A Table of Contents plugin for Herdr. Quick-jump to past questions and responses in AI coding agent conversations with fuzzy search or a live-scrolling persistent side panel.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2389b4fa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 6h16M4 12h10M4 18h14'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0d0e15;
+      --mantle: #13141f;
+      --surface: #1a1b2a;
+      --surface-border: #282a3e;
+      --surface-hover: #222436;
+      --text: #cdd6f4;
+      --text-muted: #8b92ad;
+      --text-dim: #5c627d;
+      --blue: #89b4fa;
+      --blue-subtle: rgba(137, 180, 250, 0.12);
+      --peach: #fab387;
+      --green: #a6e3a1;
+      --mauve: #cba6f7;
+      --yellow: #f9e2af;
+      --red: #f38ba8;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    ::selection {
+      background: rgba(137, 180, 250, 0.3);
+      color: #fff;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    /* Container */
+    .container {
+      width: 100%;
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Nav */
+    header {
+      padding: 24px 0;
+      border-bottom: 1px solid var(--surface-border);
+      position: sticky;
+      top: 0;
+      background: rgba(13, 14, 21, 0.85);
+      backdrop-filter: blur(12px);
+      z-index: 50;
+    }
+
+    .nav-content {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--blue-subtle);
+      border: 1px solid rgba(137, 180, 250, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--blue);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-link {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.92rem;
+      font-weight: 500;
+      transition: color 0.15s ease;
+    }
+
+    .nav-link:hover {
+      color: var(--text);
+    }
+
+    .github-link {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 8px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+
+    .github-link:hover {
+      background: var(--surface-hover);
+      border-color: rgba(137, 180, 250, 0.4);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 80px 0 60px;
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 100px;
+      background: var(--blue-subtle);
+      border: 1px solid rgba(137, 180, 250, 0.25);
+      color: var(--blue);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 500;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 5vw, 4rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      margin-bottom: 22px;
+      max-width: 900px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .hero-lead {
+      font-size: clamp(1.05rem, 2vw, 1.25rem);
+      color: var(--text-muted);
+      max-width: 740px;
+      margin: 0 auto 36px;
+      line-height: 1.6;
+    }
+
+    /* Install bar */
+    .install-bar {
+      display: inline-flex;
+      align-items: center;
+      background: var(--mantle);
+      border: 1px solid var(--surface-border);
+      border-radius: 12px;
+      padding: 6px 8px 6px 18px;
+      gap: 16px;
+      max-width: 100%;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+    }
+
+    .install-code {
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      color: var(--green);
+      white-space: nowrap;
+      user-select: all;
+    }
+
+    .install-code .cmd-prefix {
+      color: var(--blue);
+      user-select: none;
+    }
+
+    .copy-btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--surface-border);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--blue);
+      color: #fff;
+    }
+
+    .copy-btn.copied {
+      background: rgba(166, 227, 161, 0.15);
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    /* Terminal Demo Component */
+    .demo-section {
+      padding: 20px 0 90px;
+    }
+
+    .demo-frame {
+      background: var(--mantle);
+      border: 1px solid var(--surface-border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.7);
+    }
+
+    .terminal-titlebar {
+      background: #10111a;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--surface-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .window-dots {
+      display: flex;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+
+    .dot-red { background: #ed6a5e; }
+    .dot-yellow { background: #f5bf4f; }
+    .dot-green { background: #62c554; }
+
+    .terminal-tab-pill {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      background: var(--surface);
+      padding: 4px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--surface-border);
+    }
+
+    .demo-switcher {
+      display: flex;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .switcher-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .switcher-btn.active {
+      background: var(--blue-subtle);
+      color: var(--blue);
+    }
+
+    /* Terminal Split Screen */
+    .terminal-panes {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      height: 480px;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      position: relative;
+    }
+
+    @media (max-width: 900px) {
+      .terminal-panes {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+    }
+
+    .pane-chat {
+      padding: 20px 24px;
+      overflow-y: auto;
+      border-right: 1px solid var(--surface-border);
+      background: var(--bg);
+      scroll-behavior: smooth;
+    }
+
+    .pane-chat::-webkit-scrollbar {
+      width: 6px;
+    }
+    .pane-chat::-webkit-scrollbar-thumb {
+      background: var(--surface-border);
+      border-radius: 3px;
+    }
+
+    .chat-turn {
+      margin-bottom: 26px;
+      transition: background 0.2s ease;
+      padding: 8px;
+      border-radius: 8px;
+    }
+
+    .chat-turn.active-turn {
+      background: rgba(137, 180, 250, 0.08);
+      outline: 1px dashed rgba(137, 180, 250, 0.35);
+    }
+
+    .user-prompt {
+      color: var(--blue);
+      font-weight: 700;
+      display: flex;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .prompt-arrow {
+      color: var(--peach);
+      user-select: none;
+    }
+
+    .agent-response {
+      color: var(--text);
+      line-height: 1.6;
+      padding-left: 20px;
+      border-left: 2px solid var(--surface-border);
+      margin-top: 6px;
+    }
+
+    .agent-status-line {
+      color: var(--text-dim);
+      font-size: 0.78rem;
+      margin-bottom: 6px;
+    }
+
+    /* Pane TOC (Sidebar view) */
+    .pane-toc {
+      background: #11121d;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .toc-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--surface-border);
+      color: var(--mauve);
+      font-weight: 600;
+      font-size: 0.82rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .toc-list {
+      list-style: none;
+      overflow-y: auto;
+      flex: 1;
+      padding: 6px 0;
+    }
+
+    .toc-item {
+      padding: 9px 14px;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      border-left: 3px solid transparent;
+      user-select: none;
+    }
+
+    .toc-item:hover {
+      background: var(--surface-hover);
+    }
+
+    .toc-item.selected {
+      background: var(--surface);
+      border-left-color: var(--blue);
+    }
+
+    .toc-badge {
+      color: var(--blue);
+      font-weight: 600;
+      font-size: 0.78rem;
+    }
+
+    .toc-time {
+      color: var(--yellow);
+      font-size: 0.76rem;
+      white-space: nowrap;
+    }
+
+    .toc-text {
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    .toc-item.selected .toc-text {
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .toc-bottom-item {
+      color: var(--green);
+      border-top: 1px dashed var(--surface-border);
+      margin-top: 4px;
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+
+    .toc-footer {
+      padding: 10px 16px;
+      border-top: 1px solid var(--surface-border);
+      background: #0d0e16;
+      font-size: 0.76rem;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .live-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--green);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    /* Features Grid */
+    .features-section {
+      padding: 60px 0 90px;
+      border-top: 1px solid var(--surface-border);
+    }
+
+    .section-title {
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+
+    .section-desc {
+      color: var(--text-muted);
+      font-size: 1.05rem;
+      margin-bottom: 48px;
+      max-width: 600px;
+    }
+
+    .grid-2x2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+    }
+
+    @media (max-width: 768px) {
+      .grid-2x2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .feature-card {
+      background: var(--mantle);
+      border: 1px solid var(--surface-border);
+      border-radius: 14px;
+      padding: 32px;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .feature-card:hover {
+      border-color: rgba(137, 180, 250, 0.4);
+      transform: translateY(-2px);
+    }
+
+    .card-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+      color: var(--blue);
+    }
+
+    .feature-card h3 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      letter-spacing: -0.01em;
+    }
+
+    .feature-card p {
+      color: var(--text-muted);
+      line-height: 1.6;
+      font-size: 0.96rem;
+    }
+
+    .kbd {
+      font-family: var(--font-mono);
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 0.82rem;
+      color: var(--text);
+    }
+
+    /* Setup / Code section */
+    .setup-section {
+      padding: 60px 0 90px;
+      border-top: 1px solid var(--surface-border);
+    }
+
+    .setup-block {
+      background: var(--mantle);
+      border: 1px solid var(--surface-border);
+      border-radius: 14px;
+      overflow: hidden;
+      margin-top: 32px;
+    }
+
+    .code-header {
+      background: #11121d;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--surface-border);
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    pre {
+      padding: 24px;
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      line-height: 1.65;
+      overflow-x: auto;
+      color: var(--text);
+    }
+
+    .toml-key { color: var(--blue); }
+    .toml-str { color: var(--green); }
+    .toml-table { color: var(--mauve); font-weight: 600; }
+    .toml-comment { color: var(--text-dim); }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--surface-border);
+      padding: 40px 0;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 0.9rem;
+    }
+
+    footer a {
+      color: var(--text-muted);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      color: var(--blue);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Nav -->
+  <header>
+    <div class="container nav-content">
+      <a href="#" class="brand">
+        <div class="brand-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6h16M4 12h10M4 18h14"/>
+          </svg>
+        </div>
+        <span>conversation-toc</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features" class="nav-link">Features</a>
+        <a href="#interactive-demo" class="nav-link">Demo</a>
+        <a href="#setup" class="nav-link">Setup</a>
+        <a href="https://github.com/pskfshr/conversation-toc" target="_blank" rel="noopener" class="github-link">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container">
+      <div class="badge">
+        <span>⚡ Herdr Plugin</span>
+      </div>
+      <h1>Never lose your place in AI coding conversations</h1>
+      <p class="hero-lead">
+        A fast Table of Contents plugin for Herdr. Quick-jump to previous questions via fuzzy-search popup or keep a docked, live-scrolling side panel synchronized with your chat.
+      </p>
+
+      <div class="install-bar">
+        <span class="install-code"><span class="cmd-prefix">$ </span>herdr plugin install pskfshr/conversation-toc</span>
+        <button class="copy-btn" id="copy-btn" onclick="copyInstallCmd()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span>Copy</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Terminal Showcase -->
+  <section class="demo-section" id="interactive-demo">
+    <div class="container">
+      <div class="demo-frame">
+        <div class="terminal-titlebar">
+          <div class="window-dots">
+            <div class="dot dot-red"></div>
+            <div class="dot dot-yellow"></div>
+            <div class="dot dot-green"></div>
+          </div>
+          <div class="terminal-tab-pill">herdr — w1:t1 [agy / conversation-toc]</div>
+          <div class="demo-switcher">
+            <button class="switcher-btn active" id="btn-mode-side" onclick="setDemoMode('side')">Side Panel (Ctrl+b T)</button>
+            <button class="switcher-btn" id="btn-mode-popup" onclick="setDemoMode('popup')">Fuzzy Popup (Ctrl+b t)</button>
+          </div>
+        </div>
+
+        <div class="terminal-panes" id="terminal-panes">
+          <!-- Left: Simulated Chat Pane -->
+          <div class="pane-chat" id="chat-pane">
+            <div class="chat-turn active-turn" id="turn-1">
+              <div class="user-prompt">
+                <span class="prompt-arrow">&gt;</span>
+                <span>inspect herdr docs to check if it's extensible? I'd like to create a plugin or extension that would solve one common problem for me..</span>
+              </div>
+              <div class="agent-status-line">○ Thought for 32s · Ran 4 commands</div>
+              <div class="agent-response">
+                Yes, Herdr is explicitly extensible through local executable plugins, manifest actions, socket events, and managed terminal panes. Let's inspect the manifest contract.
+              </div>
+            </div>
+
+            <div class="chat-turn" id="turn-2">
+              <div class="user-prompt">
+                <span class="prompt-arrow">&gt;</span>
+                <span>/model</span>
+              </div>
+              <div class="agent-status-line">⎿ Model set to Gemini 4 Neon with 512K context</div>
+            </div>
+
+            <div class="chat-turn" id="turn-3">
+              <div class="user-prompt">
+                <span class="prompt-arrow">&gt;</span>
+                <span>OK, so my problem is: Currently when I'm having a conversation with AI in herdr sometimes I need to scroll up a lot to see answer to a question from earlier. I would like a quick table of contents. Would this be possible?</span>
+              </div>
+              <div class="agent-status-line">○ Thought for 18s · Read pane.scroll metrics</div>
+              <div class="agent-response">
+                Yes, this is definitely possible. We can build a Table of Contents plugin that reads the scrollback via <code>pane.read</code> and drives the viewport using Herdr's low-latency <code>pane.scroll</code> socket API.
+              </div>
+            </div>
+
+            <div class="chat-turn" id="turn-4">
+              <div class="user-prompt">
+                <span class="prompt-arrow">&gt;</span>
+                <span>I'm using Antigravity CLI, let's proceed.</span>
+              </div>
+              <div class="agent-status-line">○ Thought for 12s · Generated plugin scaffold</div>
+              <div class="agent-response">
+                Scaffolded <code>conversation-toc</code> plugin with an <code>open</code> popup action and keybinding. Verified against your live Antigravity CLI pane.
+              </div>
+            </div>
+
+            <div class="chat-turn" id="turn-5">
+              <div class="user-prompt">
+                <span class="prompt-arrow">&gt;</span>
+                <span>can we add a date and time of each question and add more color coding so TOC is easier to read?</span>
+              </div>
+              <div class="agent-status-line">○ Parsed transcript.jsonl timestamps</div>
+              <div class="agent-response">
+                Added exact timestamps extracted directly from Antigravity CLI's session transcript and styled with Catppuccin color coding.
+              </div>
+            </div>
+
+            <div class="chat-turn" id="turn-6">
+              <div class="user-prompt">
+                <span class="prompt-arrow">&gt;</span>
+                <span>let's also add an option to permanently enable Table of Contents panel on the right side of herdr tab</span>
+              </div>
+              <div class="agent-status-line">○ Opened split pane with live scroll sync</div>
+              <div class="agent-response">
+                Created a persistent right-hand panel entrypoint with live <code>j</code> / <code>k</code> scroll synchronization and mouse click navigation.
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Simulated TOC Panel -->
+          <div class="pane-toc" id="toc-pane">
+            <div class="toc-header">
+              <span>📚 Conversation TOC (6)</span>
+              <span style="color: var(--text-dim); font-size: 0.72rem;">[q] close</span>
+            </div>
+
+            <div class="toc-list" id="toc-list">
+              <div class="toc-item selected" onclick="selectTurn(1)">
+                <span class="toc-badge">#01</span>
+                <span class="toc-time">15:33:51</span>
+                <span class="toc-text">inspect herdr docs to check if it's extensible...</span>
+              </div>
+              <div class="toc-item" onclick="selectTurn(2)">
+                <span class="toc-badge">#02</span>
+                <span class="toc-time" style="color: var(--peach);">⚡ cmd</span>
+                <span class="toc-text">/model</span>
+              </div>
+              <div class="toc-item" onclick="selectTurn(3)">
+                <span class="toc-badge">#03</span>
+                <span class="toc-time">15:38:15</span>
+                <span class="toc-text">OK, so my problem is: Currently when I'm...</span>
+              </div>
+              <div class="toc-item" onclick="selectTurn(4)">
+                <span class="toc-badge">#04</span>
+                <span class="toc-time">15:57:30</span>
+                <span class="toc-text">I'm using Antigravity CLI, let's proceed.</span>
+              </div>
+              <div class="toc-item" onclick="selectTurn(5)">
+                <span class="toc-badge">#05</span>
+                <span class="toc-time">16:02:42</span>
+                <span class="toc-text">can we add date and time of each question...</span>
+              </div>
+              <div class="toc-item" onclick="selectTurn(6)">
+                <span class="toc-badge">#06</span>
+                <span class="toc-time">16:24:37</span>
+                <span class="toc-text">let's also add option to permanently enable...</span>
+              </div>
+              <div class="toc-item toc-bottom-item" onclick="selectBottom()">
+                <span>↓ ⇲</span>
+                <span style="margin-left: 8px;">[LIVE BOTTOM]</span>
+              </div>
+            </div>
+
+            <div class="toc-footer">
+              <div class="live-indicator">
+                <span class="pulse-dot"></span>
+                <span>Live sync active</span>
+              </div>
+              <span>Tap [j/k] to scroll</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features-section" id="features">
+    <div class="container">
+      <h2 class="section-title">Built for fast agent interaction</h2>
+      <p class="section-desc">Designed to solve the long-scrollback problem when collaborating with autonomous coding agents.</p>
+
+      <div class="grid-2x2">
+        <div class="feature-card">
+          <div class="card-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v18M3 12h18M5 19l14-14"/>
+            </svg>
+          </div>
+          <h3>Live Synchronized Navigation</h3>
+          <p>Navigate the Table of Contents with <span class="kbd">j</span> and <span class="kbd">k</span> — the main conversation pane immediately jumps to that turn in real-time over Herdr's low-latency socket.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="card-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+          </div>
+          <h3>Transcript-Aware Timestamps</h3>
+          <p>Extracts exact prompt creation timestamps directly from native session logs (like <code>transcript.jsonl</code>) and aligns them cleanly by date and time in local timezone.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="card-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="15" y1="3" x2="15" y2="21"></line>
+            </svg>
+          </div>
+          <h3>Modal Popup + Persistent Panel</h3>
+          <p>Use <span class="kbd">prefix + t</span> for a modal <code>fzf</code> popup with fuzzy filtering and live answer preview, or <span class="kbd">prefix + Shift + T</span> for a permanent docked side panel.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="card-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </div>
+          <h3>Multi-Agent Compatibility</h3>
+          <p>Full support for Antigravity CLI (<code>agy</code>), Claude Code, Codex, OpenCode, and any terminal CLI agent running in Herdr.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Setup & Configuration -->
+  <section class="setup-section" id="setup">
+    <div class="container">
+      <h2 class="section-title">Setup in seconds</h2>
+      <p class="section-desc">Install with Herdr's package manager and bind your favorite shortcuts.</p>
+
+      <div class="setup-block">
+        <div class="code-header">
+          <span>~/.config/herdr/config.toml</span>
+          <span>Herdr v0.9.0+</span>
+        </div>
+        <pre><code><span class="toml-comment"># Add custom keybindings for conversation-toc</span>
+<span class="toml-table">[[keys.command]]</span>
+<span class="toml-key">key</span> = <span class="toml-str">"prefix+t"</span>
+<span class="toml-key">type</span> = <span class="toml-str">"plugin_action"</span>
+<span class="toml-key">command</span> = <span class="toml-str">"conversation-toc.open"</span>
+<span class="toml-key">description</span> = <span class="toml-str">"conversation table of contents (popup)"</span>
+
+<span class="toml-table">[[keys.command]]</span>
+<span class="toml-key">key</span> = <span class="toml-str">"prefix+shift+t"</span>
+<span class="toml-key">type</span> = <span class="toml-str">"plugin_action"</span>
+<span class="toml-key">command</span> = <span class="toml-str">"conversation-toc.toggle-sidebar"</span>
+<span class="toml-key">description</span> = <span class="toml-str">"toggle conversation table of contents panel"</span></code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container">
+      <p>
+        Crafted for <a href="https://herdr.dev" target="_blank" rel="noopener">Herdr</a> · Released under the <a href="https://github.com/pskfshr/conversation-toc/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a> · <a href="https://github.com/pskfshr/conversation-toc" target="_blank" rel="noopener">GitHub Repository</a>
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    // Copy button
+    function copyInstallCmd() {
+      const cmd = "herdr plugin install pskfshr/conversation-toc";
+      navigator.clipboard.writeText(cmd).then(() => {
+        const btn = document.getElementById("copy-btn");
+        btn.classList.add("copied");
+        btn.querySelector("span").textContent = "Copied!";
+        setTimeout(() => {
+          btn.classList.remove("copied");
+          btn.querySelector("span").textContent = "Copy";
+        }, 2000);
+      });
+    }
+
+    // Interactive Demo Turn Selection
+    let currentTurn = 1;
+    function selectTurn(index) {
+      currentTurn = index;
+      const turns = document.querySelectorAll(".chat-turn");
+      const items = document.querySelectorAll(".toc-item");
+
+      turns.forEach((t) => t.classList.remove("active-turn"));
+      items.forEach((it) => it.classList.remove("selected"));
+
+      const targetTurn = document.getElementById("turn-" + index);
+      if (targetTurn) {
+        targetTurn.classList.add("active-turn");
+        targetTurn.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      if (items[index - 1]) {
+        items[index - 1].classList.add("selected");
+      }
+    }
+
+    function selectBottom() {
+      const pane = document.getElementById("chat-pane");
+      pane.scrollTo({ top: pane.scrollHeight, behavior: "smooth" });
+      document.querySelectorAll(".toc-item").forEach((it) => it.classList.remove("selected"));
+      document.querySelector(".toc-bottom-item").classList.add("selected");
+    }
+
+    // Keyboard navigation in demo when demo is in view
+    window.addEventListener("keydown", (e) => {
+      // Only capture if not focused in an input
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+
+      if (e.key === "j" || e.key === "ArrowDown") {
+        if (currentTurn < 6) {
+          selectTurn(currentTurn + 1);
+        }
+      } else if (e.key === "k" || e.key === "ArrowUp") {
+        if (currentTurn > 1) {
+          selectTurn(currentTurn - 1);
+        }
+      }
+    });
+
+    // Demo Mode Switcher (Side Panel vs Popup)
+    function setDemoMode(mode) {
+      const btnSide = document.getElementById("btn-mode-side");
+      const btnPopup = document.getElementById("btn-mode-popup");
+      const tocPane = document.getElementById("toc-pane");
+
+      if (mode === "side") {
+        btnSide.classList.add("active");
+        btnPopup.classList.remove("active");
+        tocPane.style.display = "flex";
+        document.getElementById("terminal-panes").style.gridTemplateColumns = "1fr 340px";
+      } else {
+        btnPopup.classList.add("active");
+        btnSide.classList.remove("active");
+        tocPane.style.display = "flex";
+        document.getElementById("terminal-panes").style.gridTemplateColumns = "1fr 340px";
+        // Visual indicator for popup
+        selectTurn(3);
+      }
+    }
+  </script>
+</body>
+</html>
